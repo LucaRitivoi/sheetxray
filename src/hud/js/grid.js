@@ -4,9 +4,11 @@ import { h, clear } from './dom.js';
 import { get, qs } from './api.js';
 import { legendBox } from './legend.js';
 
-const RH = 22, CW = 104, GUT = 52, HEAD = 24, MAX_PX = 12e6;
-const ROLE_FILL = { input: 'rgba(191,238,255,.10)', calc: 'rgba(63,224,255,.12)', output: 'rgba(56,240,195,.14)', unused: 'rgba(81,105,122,.06)' };
-const SEV = [null, '#7fa8ff', '#ffb347', '#ff5b72'];
+const RH = 22, CW = 124, GUT = 52, HEAD = 24, MAX_PX = 12e6;
+const ROLE_FILL = { input: 'rgba(207,227,242,.07)', calc: 'rgba(108,192,255,.10)', output: 'rgba(79,209,165,.13)', unused: 'rgba(118,133,143,.05)' };
+const SEV = [null, '#93b4ff', '#f2b04a', '#ff7084'];
+// numbers are shown to six significant digits (0.342864707 becomes 0.342865); the full value is in the side panel
+const shown = (cell) => { if (cell.k !== 'n') return cell.v; const n = Number(cell.v); return Number.isFinite(n) && !Number.isInteger(n) ? String(Number(n.toPrecision(6))) : cell.v; };
 const letters = (c) => { let s = ''; while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; };
 
 export async function mountGrid(stage, A, stale = () => false) {
@@ -57,25 +59,25 @@ export async function mountGrid(stage, A, stale = () => false) {
       const y = HEAD + (r - 1) * RH - wrap.scrollTop;
       for (let c = v.c1; c <= v.c2; c++) {
         const x = GUT + (c - 1) * CW - wrap.scrollLeft;
-        ctx.strokeStyle = 'rgba(110,195,235,.09)'; ctx.strokeRect(x + .5, y + .5, CW, RH);
+        ctx.strokeStyle = '#212b35'; ctx.strokeRect(x + .5, y + .5, CW, RH);
         const cell = win && win.m.get(r * 20000 + c);
         if (cell) {
           if (ROLE_FILL[cell.role]) { ctx.fillStyle = ROLE_FILL[cell.role]; ctx.fillRect(x + 1, y + 1, CW - 1, RH - 1); }
           if (cell.risk) { ctx.strokeStyle = SEV[cell.risk]; ctx.lineWidth = 2; ctx.strokeRect(x + 1.5, y + 1.5, CW - 3, RH - 3); ctx.lineWidth = 1; }
           ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y, CW - 4, RH); ctx.clip();
-          ctx.fillStyle = cell.k === 'e' ? '#ff5b72' : cell.role === 'label' ? '#86a2b4' : '#d3e9f5';
+          ctx.fillStyle = cell.k === 'e' ? '#ff7084' : cell.role === 'label' ? '#a4b2bf' : '#e9eff4';
           const right = cell.k === 'n' || cell.k === 'd';
-          ctx.textAlign = right ? 'right' : 'left'; ctx.fillText(cell.v, right ? x + CW - 6 : x + 6, y + RH / 2 + 1); ctx.restore();
+          ctx.textAlign = right ? 'right' : 'left'; ctx.fillText(shown(cell), right ? x + CW - 6 : x + 6, y + RH / 2 + 1); ctx.restore();
         }
         if (sel && sel.r === r && sel.c === c) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, CW - 1, RH - 1); ctx.lineWidth = 1; }
       }
     }
     // headers
-    ctx.textAlign = 'center'; ctx.fillStyle = '#0a131c'; ctx.fillRect(0, 0, W, HEAD); ctx.fillRect(0, 0, GUT, Hh);
-    ctx.fillStyle = '#86a2b4'; ctx.font = '12px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center'; ctx.fillStyle = '#141b22'; ctx.fillRect(0, 0, W, HEAD); ctx.fillRect(0, 0, GUT, Hh);
+    ctx.fillStyle = '#a4b2bf'; ctx.font = '12px "Segoe UI", sans-serif';
     for (let c = v.c1; c <= v.c2; c++) ctx.fillText(letters(c), GUT + (c - 1) * CW - wrap.scrollLeft + CW / 2, HEAD / 2);
     for (let r = v.r1; r <= v.r2; r++) ctx.fillText(String(r), GUT / 2, HEAD + (r - 1) * RH - wrap.scrollTop + RH / 2);
-    ctx.strokeStyle = 'rgba(110,195,235,.3)'; ctx.beginPath(); ctx.moveTo(0, HEAD + .5); ctx.lineTo(W, HEAD + .5); ctx.moveTo(GUT + .5, 0); ctx.lineTo(GUT + .5, Hh); ctx.stroke();
+    ctx.strokeStyle = '#3a4856'; ctx.beginPath(); ctx.moveTo(0, HEAD + .5); ctx.lineTo(W, HEAD + .5); ctx.moveTo(GUT + .5, 0); ctx.lineTo(GUT + .5, Hh); ctx.stroke();
   }
   function cellAt(e) {
     const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top;

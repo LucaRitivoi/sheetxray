@@ -6,8 +6,8 @@ import { legendBox } from './legend.js';
 import { EMPTY } from './copy.js';
 
 const KX = 10, KY = 22; // pixels per layout unit, horizontally and vertically
-const COL = { input: '#bfeeff', calc: '#3fe0ff', output: '#38f0c3', unused: '#51697a' };
-const SEV = [null, '#7fa8ff', '#ffb347', '#ff5b72'];
+const COL = { input: '#cfe3f2', calc: '#6cc0ff', output: '#4fd1a5', unused: '#76858f' };
+const SEV = [null, '#93b4ff', '#f2b04a', '#ff7084'];
 
 export async function mountSheetMap(stage, A, stale = () => false) {
   clear(stage).appendChild(h('div', { class: 'loading' }, 'Mapping the sheet…'));
@@ -66,7 +66,7 @@ export async function mountSheetMap(stage, A, stale = () => false) {
       const A_ = byId.get(a), B_ = byId.get(b); if (!A_ || !B_) continue;
       if (isDim(A_) || isDim(B_)) continue;
       const r1 = rectOf(A_), r2 = rectOf(B_);
-      ctx.strokeStyle = on ? 'rgba(180,241,255,.95)' : 'rgba(63,224,255,.16)'; ctx.lineWidth = on ? 1.6 : 1;
+      ctx.strokeStyle = on ? 'rgba(244,248,251,.95)' : 'rgba(108,192,255,.18)'; ctx.lineWidth = on ? 1.6 : 1;
       const x1 = r1.x + r1.w / 2, y1 = r1.y + r1.h / 2, x2 = r2.x + r2.w / 2, y2 = r2.y + r2.h / 2;
       if (Math.max(x1, x2) < 0 || Math.min(x1, x2) > W || Math.max(y1, y2) < 0 || Math.min(y1, y2) > Hh) continue;
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.bezierCurveTo((x1 + x2) / 2, y1, (x1 + x2) / 2, y2, x2, y2); ctx.stroke();
@@ -77,21 +77,21 @@ export async function mountSheetMap(stage, A, stale = () => false) {
       if (r.x > W || r.y > Hh || r.x + r.w < 0 || r.y + r.h < 0) continue;
       const col = COL[b.role] || COL.calc, dim = isDim(b) || (f !== null && !focus.has(b.id));
       ctx.globalAlpha = dim ? 0.28 : 1;
-      ctx.fillStyle = b.role === 'input' ? 'rgba(191,238,255,.10)' : b.role === 'unused' ? 'rgba(81,105,122,.08)' : b.role === 'output' ? 'rgba(56,240,195,.14)' : 'rgba(63,224,255,.17)';
+      ctx.fillStyle = b.role === 'input' ? 'rgba(207,227,242,.08)' : b.role === 'unused' ? 'rgba(118,133,143,.07)' : b.role === 'output' ? 'rgba(79,209,165,.13)' : 'rgba(108,192,255,.14)';
       ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.strokeStyle = col; ctx.lineWidth = b.role === 'output' ? 2.2 : 1.4;
       ctx.setLineDash(b.role === 'input' ? [6, 4] : b.role === 'unused' ? [2, 4] : []);
       ctx.strokeRect(r.x + .5, r.y + .5, r.w - 1, r.h - 1); ctx.setLineDash([]);
-      if (b.risk) { ctx.strokeStyle = SEV[b.risk]; ctx.lineWidth = 3; ctx.shadowColor = SEV[b.risk]; ctx.shadowBlur = blocks.length > 2000 ? 0 : 10; ctx.strokeRect(r.x - 2.5, r.y - 2.5, r.w + 5, r.h + 5); ctx.shadowBlur = 0; }
+      if (b.risk) { ctx.strokeStyle = SEV[b.risk]; ctx.lineWidth = 3; ctx.strokeRect(r.x - 2.5, r.y - 2.5, r.w + 5, r.h + 5); }
       if (b.id === sel) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(r.x - 5, r.y - 5, r.w + 10, r.h + 10); }
-      if (b.xin) { ctx.fillStyle = '#e5a7ff'; ctx.fillRect(r.x - 3, r.y + r.h / 2 - 6, 5, 12); }
-      if (b.xout) { ctx.fillStyle = '#e5a7ff'; ctx.fillRect(r.x + r.w - 2, r.y + r.h / 2 - 6, 5, 12); }
+      if (b.xin) { ctx.fillStyle = '#d6b0f5'; ctx.fillRect(r.x - 3, r.y + r.h / 2 - 6, 5, 12); }
+      if (b.xout) { ctx.fillStyle = '#d6b0f5'; ctx.fillRect(r.x + r.w - 2, r.y + r.h / 2 - 6, 5, 12); }
       if (r.w > 46 && r.h > 16) {
         ctx.save(); ctx.beginPath(); ctx.rect(r.x + 3, r.y, r.w - 6, r.h); ctx.clip();
-        ctx.fillStyle = '#d3e9f5'; ctx.font = '600 12px "Segoe UI", system-ui, sans-serif'; ctx.textBaseline = 'top';
+        ctx.fillStyle = '#e9eff4'; ctx.font = '600 12px "Segoe UI", system-ui, sans-serif'; ctx.textBaseline = 'top';
         ctx.fillText(b.label || b.range, r.x + 6, r.y + 4);
-        if (r.h > 36) { ctx.fillStyle = '#86a2b4'; ctx.font = '11px Consolas, monospace'; ctx.fillText(b.formula || b.value || '', r.x + 6, r.y + 20); }
-        if (r.h > 52) { ctx.fillStyle = '#51697a'; ctx.fillText(`${b.range} · ${b.count > 1 ? b.count + ' cells' : '1 cell'}`, r.x + 6, r.y + 36); }
+        if (r.h > 36) { ctx.fillStyle = '#a4b2bf'; ctx.font = '11px Consolas, monospace'; ctx.fillText(b.formula || b.value || '', r.x + 6, r.y + 20); }
+        if (r.h > 52) { ctx.fillStyle = '#76858f'; ctx.fillText(`${b.range} · ${b.count > 1 ? b.count + ' cells' : '1 cell'}`, r.x + 6, r.y + 36); }
         ctx.restore();
       }
       ctx.globalAlpha = 1;
