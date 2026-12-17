@@ -230,3 +230,20 @@ test('server: the front end ignores answers that arrive after the person has mov
   assert.match(app, /seq !== selSeq/, 'selection answers are checked against the newest request');
   for (const f of ['wbmap.js', 'sheetmap.js', 'grid.js']) assert.match(fs.readFileSync(path.join(dir, f), 'utf8'), /if \(stale\(\)\)/, f + ' checks it is still the current view after loading');
 });
+
+test('server: the front end never calls /api/ai/send without a preview step, shows the exact text, and hides the feature when AI is off', () => {
+  const dir = path.join(__dirname, '..', 'src', 'hud', 'js');
+  const files = fs.readdirSync(dir);
+  const users = files.filter((f) => /\/api\/ai\//.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  assert.deepEqual(users, ['ai.js'], 'only ai.js talks to the AI endpoints');
+  const ai = fs.readFileSync(path.join(dir, 'ai.js'), 'utf8');
+  assert.equal(ai.match(/\/api\/ai\/send/g).length, 1, 'one place sends');
+  assert.ok(ai.indexOf('/api/ai/preview') < ai.indexOf('/api/ai/send'), 'preview comes first');
+  assert.match(ai, /post\('\/api\/ai\/send', \{ id: p\.id \}\)/, 'send carries only the id of the previewed message');
+  assert.match(ai, /function openDialog\(p, d, A, opener\)[\s\S]*onclick: send/, 'send is only reachable from the dialog that shows the text');
+  assert.match(ai, /role: 'dialog'/); assert.match(ai, /'aria-modal': 'true'/); assert.match(ai, /e\.key === 'Escape'/);
+  assert.match(ai, /This exact text will be sent to \$\{p\.provider\}\. Nothing else from your workbook is sent\./);
+  assert.match(ai, /AI explanation \(from \$\{a\.provider\}\)\. AI can be wrong\./);
+  assert.match(ai, /if \(!A\.S\.overview\.ai \|\| !d\.formula\) return null/, 'hidden when AI is off');
+  assert.doesNotMatch(ai, /innerHTML|outerHTML|insertAdjacentHTML/);
+});

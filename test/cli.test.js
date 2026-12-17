@@ -139,10 +139,52 @@ test('scan --json is valid, complete JSON for scripts', async () => {
   assert.ok(j.risks.some((x) => x.check === 'circular-reference' && x.range === 'B10:E13'));
   assert.equal(r.code, 1);
 });
-test('report and --demo explain that they are not built yet instead of failing mysteriously', async () => {
-  assert.match((await run(['report', 'x.xlsx'])).err, /milestone 3/);
-  assert.match((await run(['--demo'])).err, /milestone 3/);
+test('--demo scans the built-in demo workbook, and refuses a file given at the same time', async () => {
+  const r = await run(['scan', '--demo']);
+  assert.equal(r.code, 1, 'the demo is full of deliberate mistakes');
+  assert.match(r.out, /sheetxray-demo\.xlsx/); assert.match(r.out, /High 4/);
+  const both = await run(['--demo', 'x.xlsx']);
+  assert.equal(both.code, 2); assert.match(both.err, /do not give it a file/);
+  const j = JSON.parse((await run(['scan', '--demo', '--json'])).out);
+  assert.equal(j.summary.risks.high, 4);
 });
+
+test('report writes one self-contained html file and never touches the spreadsheet', async () => {
+  const p = write('quarterly sales.xlsx', GOOD);
+  const before = fs.readFileSync(p);
+  const outFile = path.join(tmp, 'out report.html');
+  const r = await run(['report', p, '-o', outFile]);
+  assert.equal(r.code, 0); assert.match(r.out, /Wrote /);
+  const html = fs.readFileSync(outFile, 'utf8');
+  assert.match(html, /^<!doctype html>/i); assert.doesNotMatch(html, /<script/i); assert.doesNotMatch(html, /https?:\/\//);
+  assert.ok(fs.readFileSync(p).equals(before), 'spreadsheet unchanged');
+  // running it again replaces the earlier report
+  assert.equal((await run(['report', p, '-o', outFile])).code, 0);
+});
+
+test('report refuses to overwrite the spreadsheet, a non-report file, or write a non-html name', async () => {
+  const p = write('book.xlsx', GOOD);
+  const same = await run(['report', p, '-o', p]);
+  assert.equal(same.code, 2); assert.match(same.err, /\.html/);
+  const sameHtml = write('notes.html', '<p>my own page</p>');
+  const clash = await run(['report', p, '-o', sameHtml]);
+  assert.equal(clash.code, 2); assert.match(clash.err, /not a sheetxray report/);
+  assert.equal(fs.readFileSync(sameHtml, 'utf8'), '<p>my own page</p>');
+  assert.equal((await run(['report', p, '-o', path.join(tmp, 'x.txt')])).code, 2);
+});
+
+test('report --demo writes the demo report', async () => {
+  const outFile = path.join(tmp, 'demo.html');
+  assert.equal((await run(['report', '--demo', '-o', outFile])).code, 0);
+  assert.match(fs.readFileSync(outFile, 'utf8'), /Formula differs from its neighbours/);
+});
+
+test('--ai stops with a friendly message, and nothing is sent, when no AI is available', async () => {
+  const out = [], err = [];
+  const code = await main(['--ai', '--demo', '--no-open'], { out: (s) => out.push(s), err: (s) => err.push(s), detectProvider: () => null });
+  assert.equal(code, 2); assert.match(err.join('\n'), /ANTHROPIC_API_KEY/); assert.match(err.join('\n'), /Nothing was sent/);
+});
+
 test('scan output survives hostile cell text (it is only ever printed as text)', async () => {
   const p = write('hostile.xlsx', buildXlsx({ sheets: [{ name: 'S', cells: { A1: '<script>x</script>', B1: 5, C1: { f: 'B1*1.5', v: 0 } } }] }));
   const r = await run(['scan', p]);

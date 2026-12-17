@@ -23,7 +23,7 @@ export async function mountSheetMap(stage, A, stale = () => false) {
   const traceBtn = h('button', { class: 'btn small', style: 'display:none', onclick: () => A.clearTrace() }, 'Clear highlight');
   const zoomBtn = (t, f, label) => h('button', { class: 'btn small', 'aria-label': label, title: label, onclick: f }, t);
   const toolbar = h('div', { class: 'toolbar' }, legend, zoomBtn('+', () => zoomAt(1.3), 'Zoom in'), zoomBtn('−', () => zoomAt(1 / 1.3), 'Zoom out'), zoomBtn('Fit', fit, 'Fit the whole sheet'), traceBtn);
-  const hint = h('div', { class: 'hint' }, blocks.length ? 'Drag to pan, scroll to zoom, click a block for details.' : 'This sheet has no formulas or inputs that formulas use.');
+  const hint = h('div', { class: 'hint' }, blocks.length ? 'Drag to pan, scroll to zoom, click a block for details. Keyboard: arrows pan, + and - zoom, n and p step through blocks.' : 'This sheet has no formulas or inputs that formulas use.');
   const wrap = h('div', { class: 'canvaswrap' }, canvas, toolbar, tip, hint);
   stage.appendChild(wrap);
   if (data.truncated) hint.textContent = `Showing the first ${blocks.length.toLocaleString()} of ${data.totalBlocks.toLocaleString()} blocks.`;
@@ -82,7 +82,7 @@ export async function mountSheetMap(stage, A, stale = () => false) {
       ctx.strokeStyle = col; ctx.lineWidth = b.role === 'output' ? 2.2 : 1.4;
       ctx.setLineDash(b.role === 'input' ? [6, 4] : b.role === 'unused' ? [2, 4] : []);
       ctx.strokeRect(r.x + .5, r.y + .5, r.w - 1, r.h - 1); ctx.setLineDash([]);
-      if (b.risk) { ctx.strokeStyle = SEV[b.risk]; ctx.lineWidth = 3; ctx.shadowColor = SEV[b.risk]; ctx.shadowBlur = 10; ctx.strokeRect(r.x - 2.5, r.y - 2.5, r.w + 5, r.h + 5); ctx.shadowBlur = 0; }
+      if (b.risk) { ctx.strokeStyle = SEV[b.risk]; ctx.lineWidth = 3; ctx.shadowColor = SEV[b.risk]; ctx.shadowBlur = blocks.length > 2000 ? 0 : 10; ctx.strokeRect(r.x - 2.5, r.y - 2.5, r.w + 5, r.h + 5); ctx.shadowBlur = 0; }
       if (b.id === sel) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(r.x - 5, r.y - 5, r.w + 10, r.h + 10); }
       if (b.xin) { ctx.fillStyle = '#e5a7ff'; ctx.fillRect(r.x - 3, r.y + r.h / 2 - 6, 5, 12); }
       if (b.xout) { ctx.fillStyle = '#e5a7ff'; ctx.fillRect(r.x + r.w - 2, r.y + r.h / 2 - 6, 5, 12); }
@@ -103,7 +103,15 @@ export async function mountSheetMap(stage, A, stale = () => false) {
     return null;
   }
   const roleWord = { input: 'Input (typed in)', calc: 'Calculation', output: 'Result (nothing reads it)', unused: 'Unused zeros' };
+  let tipFor = null;
   function showTip(b, px, py) {
+    if (tipFor !== b) { tipFor = b; fillTip(b); }
+    tip.style.display = '';
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = Math.max(4, Math.min(px + 14, W - tw - 4)) + 'px';
+    tip.style.top = Math.max(4, py + 14 + th > Hh - 4 ? py - th - 14 : py + 14) + 'px';
+  }
+  function fillTip(b) {
     clear(tip).appendChild(h('div', { class: 't' }, b.label || b.range));
     tip.appendChild(h('div', { class: 'dim' }, `${roleWord[b.role] || b.role} · ${b.range}${b.count > 1 ? ` · ${b.count.toLocaleString()} cells` : ''}`));
     if (b.formula) tip.appendChild(h('div', { class: 'f' }, b.formula)); else if (b.value) tip.appendChild(h('div', { class: 'f' }, b.value));
@@ -111,17 +119,19 @@ export async function mountSheetMap(stage, A, stale = () => false) {
     const names = (ids) => ids.map((i) => A.S.overview.sheets[i] && A.S.overview.sheets[i].name).filter(Boolean).join(', ');
     if (b.xin) tip.appendChild(h('div', { class: 'dim' }, 'reads from: ' + names(b.xin)));
     if (b.xout) tip.appendChild(h('div', { class: 'dim' }, 'used by: ' + names(b.xout)));
-    tip.style.display = ''; tip.style.left = Math.min(px + 14, W - 260) + 'px'; tip.style.top = Math.min(py + 14, Hh - 90) + 'px';
   }
 
   let moved = 0;
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); dragging = { x: e.clientX, y: e.clientY, tx, ty }; moved = 0; canvas.classList.add('grabbing'); });
+  const endDrag = () => { dragging = null; canvas.classList.remove('grabbing'); };
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('lostpointercapture', endDrag);
+  canvas.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; canvas.setPointerCapture(e.pointerId); dragging = { x: e.clientX, y: e.clientY, tx, ty }; moved = 0; canvas.classList.add('grabbing'); });
   canvas.addEventListener('pointermove', (e) => {
     const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top;
-    if (dragging) { const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y; moved = Math.max(moved, Math.abs(dx) + Math.abs(dy)); tx = dragging.tx + dx; ty = dragging.ty + dy; tip.style.display = 'none'; schedule(); return; }
+    if (dragging) { const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y; moved = Math.max(moved, Math.abs(dx) + Math.abs(dy)); tx = dragging.tx + dx; ty = dragging.ty + dy; tip.style.display = 'none'; tipFor = null; schedule(); return; }
     const b = hit(px, py);
     if (b !== hover) { hover = b; schedule(); }
-    if (b) showTip(b, px, py); else tip.style.display = 'none';
+    if (b) showTip(b, px, py); else { tip.style.display = 'none'; tipFor = null; }
   });
   canvas.addEventListener('pointerup', (e) => {
     canvas.classList.remove('grabbing'); const was = dragging; dragging = null;
@@ -129,15 +139,19 @@ export async function mountSheetMap(stage, A, stale = () => false) {
     const rect = canvas.getBoundingClientRect(), b = hit(e.clientX - rect.left, e.clientY - rect.top);
     if (b) A.selectBlock(b.id); else A.deselect();
   });
-  canvas.addEventListener('pointerleave', () => { if (!dragging) { hover = null; tip.style.display = 'none'; schedule(); } });
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); const rect = canvas.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - rect.left, e.clientY - rect.top); }, { passive: false });
-  canvas.addEventListener('keydown', (e) => { if (e.key === '+' || e.key === '=') zoomAt(1.3); else if (e.key === '-') zoomAt(1 / 1.3); else if (e.key === '0') fit(); else if (e.key === 'Escape') A.deselect(); });
+  canvas.addEventListener('pointerleave', () => { if (!dragging) { hover = null; tip.style.display = 'none'; tipFor = null; schedule(); } });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); const rect = canvas.getBoundingClientRect(); zoomAt(Math.exp(-(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY) * 0.0015), e.clientX - rect.left, e.clientY - rect.top); }, { passive: false });
+  let cursor = -1;
+  const step = (d) => { if (!blocks.length) return; cursor = (cursor + d + blocks.length) % blocks.length; A.selectBlock(blocks[cursor].id); };
+  canvas.addEventListener('keydown', (e) => { const pan = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]; if (pan) { e.preventDefault(); tx += pan[0]; ty += pan[1]; draw(); } else if (e.key === 'n') step(1); else if (e.key === 'p') step(-1); else if (e.key === '+' || e.key === '=') zoomAt(1.3); else if (e.key === '-') zoomAt(1 / 1.3); else if (e.key === '0') fit(); else if (e.key === 'Escape') A.deselect(); });
   const ro = new ResizeObserver(() => { const first = W === 1; resize(); if (first) fit(); });
   ro.observe(canvas);
 
   return {
     destroy() { ro.disconnect(); cancelAnimationFrame(raf); },
     redraw: draw,
+    // a risk was dismissed or restored: fetch the fresh risk flags and repaint
+    async reload() { try { const d = await get(`/api/sheet/${A.S.sheet}/map`); for (const nb of d.blocks) { const b = byId.get(nb.id); if (b) b.risk = nb.risk; } tipFor = null; draw(); } catch (e) { /* keep the old picture */ } },
     focusBlock(id) {
       const b = byId.get(id); if (!b) return;
       const r = rectOf(b);

@@ -9,7 +9,7 @@ import { mountGrid } from './grid.js';
 import { renderSide } from './side.js';
 import { mountSearch } from './search.js';
 
-const S = { overview: null, view: 'overview', sheet: 0, sel: null, detail: null, sideTab: 'detail', trace: null, risks: [], persist: false, keepScroll: false };
+const S = { overview: null, view: 'overview', sheet: 0, sel: null, detail: null, sideTab: 'detail', trace: null, ai: null, risks: [], persist: false, keepScroll: false };
 const top = document.getElementById('top'), stage = document.getElementById('stage'), side = document.getElementById('side');
 let ctl = null, mountToken = 0, selSeq = 0, toastTimer = 0;
 
@@ -66,12 +66,14 @@ async function loadDetail(fetcher, seq) {
 // ---- the actions every view can call --------------------------------------------------------------------------------
 const A = {
   S,
+  toast,
+  repaintSide() { paintSide(true); },
   setView(v) { if (S.view === v) return; S.view = v; mountView(); },
   setSideTab(t) { S.sideTab = t; paintSide(); },
-  openSheet(i, view = 'sheet') { S.sheet = i; S.sel = null; S.detail = null; S.trace = null; S.view = view; mountView(); paintSide(); },
+  openSheet(i, view = 'sheet') { S.sheet = i; S.sel = null; S.detail = null; S.trace = null; S.ai = null; S.view = view; mountView(); paintSide(); },
   async selectCell(sheet, r, c) {
     const seq = ++selSeq;
-    S.sel = { sheet, r, c }; S.trace = null;
+    S.sel = { sheet, r, c }; S.trace = null; S.ai = null;
     if (!(await loadDetail(() => get(`/api/cell?sheet=${sheet}&r=${r}&c=${c}`), seq))) return;
     if (S.detail && S.detail.block) S.sel.block = S.detail.block.id;
     if (ctl && ctl.redraw) ctl.redraw();
@@ -79,7 +81,7 @@ const A = {
   },
   async selectBlock(id) {
     const seq = ++selSeq;
-    S.trace = null;
+    S.trace = null; S.ai = null;
     if (!(await loadDetail(() => get(`/api/block?id=${id}`), seq)) || !S.detail) return;
     S.sel = { sheet: S.detail.sheet, r: S.detail.r, c: S.detail.c, block: id };
     if (ctl && ctl.redraw) ctl.redraw();
@@ -98,7 +100,7 @@ const A = {
     if (ctl && ctl.focusBlock) ctl.focusBlock(block);
   },
   showRisk(r) { A.reveal(r.sheetIndex, r.r, r.c); },
-  deselect() { selSeq++; S.sel = null; S.detail = null; S.trace = null; if (ctl && ctl.redraw) ctl.redraw(); paintSide(); },
+  deselect() { selSeq++; S.sel = null; S.detail = null; S.trace = null; S.ai = null; if (ctl && ctl.redraw) ctl.redraw(); paintSide(); },
   async trace(dir) {
     if (!S.sel) return;
     const q = S.sel.block !== undefined ? `block=${S.sel.block}` : `sheet=${S.sel.sheet}&r=${S.sel.r}&c=${S.sel.c}`;
@@ -120,7 +122,7 @@ const A = {
       S.overview = { ...S.overview, ...res.overview };
       S.risks = (await get('/api/risks')).risks;
       paintHeader();
-      if (S.view === 'overview') renderOverview(stage, S.overview, A); else if (ctl && ctl.redraw) ctl.redraw();
+      if (S.view === 'overview') renderOverview(stage, S.overview, A); else if (ctl) { if (ctl.reload) ctl.reload(); if (ctl.refresh) ctl.refresh(); else if (ctl.redraw) ctl.redraw(); }
       if (S.sel && S.detail) { const keep = S.sel; S.detail = await get(S.sel.block !== undefined ? `/api/block?id=${S.sel.block}` : `/api/cell?sheet=${keep.sheet}&r=${keep.r}&c=${keep.c}`); }
       paintSide(true);
       toast(on ? 'Dismissed. It no longer counts toward the score.' : 'Brought back.');
@@ -146,5 +148,5 @@ async function start() {
     await mountView(); paintSide();
   } catch (e) { clear(stage).appendChild(h('div', { class: 'empty' }, 'Could not load the workbook: ' + e.message)); }
 }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && S.sel) A.deselect(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('.modal-back') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && S.sel) A.deselect(); });
 start();

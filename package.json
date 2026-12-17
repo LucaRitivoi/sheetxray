@@ -2,13 +2,37 @@
   "name": "sheetxray",
   "version": "0.1.0",
   "description": "See inside any spreadsheet. An X-ray for .xlsx files: map, formula explanations, and risk checks. Fully local.",
-  "bin": { "sheetxray": "bin/sheetxray.js" },
+  "author": "Luca Ritivoi",
+  "bin": {
+    "sheetxray": "bin/sheetxray.js"
+  },
   "main": "src/index.js",
   "scripts": {
     "test": "node --test"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "license": "MIT",
-  "files": ["bin", "src"],
-  "keywords": ["excel", "xlsx", "spreadsheet", "audit", "formulas"]
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "excel",
+    "xlsx",
+    "spreadsheet",
+    "audit",
+    "formulas"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LucaRitivoi/sheetxray.git"
+  },
+  "homepage": "https://github.com/LucaRitivoi/sheetxray#readme",
+  "bugs": {
+    "url": "https://github.com/LucaRitivoi/sheetxray/issues"
+  }
 }

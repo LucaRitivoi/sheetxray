@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { makeHud } = require('./hud-data');
+const { makeAiGate } = require('./ai');
 
 const HUD_DIR = path.join(__dirname, 'hud');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -45,9 +46,10 @@ function readSidecar(filePath) {
   } catch (e) { return []; }
 }
 
-function createServer(result, { port, filePath = null } = {}) {
+function createServer(result, { port, filePath = null, ai = null } = {}) {
   const statics = loadStatic();
   const hud = makeHud(result, { dismissed: readSidecar(filePath) });
+  const gate = ai ? makeAiGate(hud, ai) : null; // optional AI explanations: only exists when started with --ai
   let persist = false; // the person asked to keep dismissals next to the file
   if (filePath && fs.existsSync(sidecarPath(filePath))) persist = true;
   const state = { port };
@@ -89,7 +91,7 @@ function createServer(result, { port, filePath = null } = {}) {
     const p = url.pathname;
     const int = (v) => (v === undefined ? NaN : Number.parseInt(v, 10));
     let m;
-    if (p === '/api/overview') return json(res, 200, { ...hud.overview(), persist, hasPath: !!filePath });
+    if (p === '/api/overview') return json(res, 200, { ...hud.overview(), persist, hasPath: !!filePath, ai: gate ? { provider: gate.provider.label } : null });
     if (p === '/api/map') return json(res, 200, hud.workbookMap());
     if ((m = /^\/api\/sheet\/(\d+)\/map$/.exec(p))) { const d = hud.sheetMap(+m[1]); return d ? json(res, 200, d) : fail(res, 404, 'no such sheet'); }
     if ((m = /^\/api\/sheet\/(\d+)\/grid$/.exec(p))) { const d = hud.gridInfo(+m[1]); return d ? json(res, 200, d) : fail(res, 404, 'no such sheet'); }
@@ -114,6 +116,14 @@ function createServer(result, { port, filePath = null } = {}) {
         if (!hud.setDismissed(body.id, body.dismissed !== false)) return fail(res, 400, 'unknown risk');
         if (persist) writeSidecar();
         return json(res, 200, { ok: true, overview: { ...hud.overview(), persist } });
+      }
+      if (url.pathname === '/api/ai/preview' || url.pathname === '/api/ai/send') {
+        if (!gate) return fail(res, 404, 'AI explanations are off. Start sheetxray with --ai to turn them on.');
+        if (url.pathname === '/api/ai/preview') {
+          const p = gate.preview(Number.parseInt(body.sheet, 10), Number.parseInt(body.r, 10), Number.parseInt(body.c, 10));
+          return p ? json(res, 200, p) : fail(res, 400, 'that cell has no formula to explain');
+        }
+        return gate.send(body.id).then((a) => (a ? json(res, 200, a) : fail(res, 400, 'unknown or already used message: preview it again')), (e) => fail(res, 502, e.message));
       }
       if (url.pathname === '/api/persist') {
         if (!filePath) return fail(res, 400, 'no file path to save next to');
@@ -184,8 +194,9 @@ function openBrowser(url) {
   } catch (e) { return false; }
 }
 
-async function startServer(result, { port = null, open = true, log = console.log, filePath = null } = {}) {
-  const { server, state } = createServer(result, { port: port || DEFAULT_PORT, filePath: filePath || result.sourcePath || null });
+async function startServer(result, { port = null, open = true, log = console.log, filePath = null, ai = null } = {}) {
+  // filePath === false means "no file on disk to save next to" (the built-in demo)
+  const { server, state } = createServer(result, { port: port || DEFAULT_PORT, filePath: filePath === false ? null : (filePath || result.sourcePath || null), ai });
   try { await listen(server, state, port || DEFAULT_PORT, port !== null); } catch (e) {
     if (e.code === 'EADDRINUSE') throw Object.assign(new Error(`Port ${port} is already in use. Try another with --port <number>.`), { friendly: true });
     throw e;

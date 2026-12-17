@@ -36,12 +36,13 @@ function makeLabeler(model) {
   }
 
   // start of the contiguous run (gaps of one empty cell are tolerated) that contains position p
-  function runStart(arr, p) {
+  // stopAt(pos), when given, says a one-cell gap may not be crossed upward from the cell at pos (used for titles)
+  function runStart(arr, p, stopAt) {
     if (!arr) return p;
     let lo = 0, hi = arr.length - 1, i = -1;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m] <= p) { i = m; lo = m + 1; } else hi = m - 1; }
     if (i < 0) return p;
-    while (i > 0 && arr[i] - arr[i - 1] <= 2) i--;
+    while (i > 0 && arr[i] - arr[i - 1] <= 2) { if (stopAt && arr[i] - arr[i - 1] === 2 && stopAt(arr[i - 1])) break; i--; }
     return arr[i];
   }
 
@@ -54,7 +55,8 @@ function makeLabeler(model) {
   }
   function colHeader(si, r, c) {
     const sh = wb.sheets[si];
-    const start = runStart(indexes(si).cols.get(c), r);
+    // a text cell sitting above an empty row is a title or heading, not the header of the data below the gap
+    const start = runStart(indexes(si).cols.get(c), r, (pos) => isLabelText(sh.get(pos, c)));
     if (start >= r) return null;
     const cell = sh.get(start, c);
     return isLabelText(cell) ? clip(cell.v) : null;

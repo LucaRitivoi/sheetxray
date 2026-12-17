@@ -2,6 +2,7 @@
 // and what reads it) and "Risks" (every flagged problem, worst first, each dismissable).
 import { h, chip, md, clear, plural, sevOrder } from './dom.js';
 import { post } from './api.js';
+import { aiButton, aiAnswer } from './ai.js';
 
 const ROLE_TEXT = { input: 'Input: typed in by a person', calc: 'Calculation', output: 'Result: nothing else reads it', unused: 'Unused zeros', label: 'Text label', plain: 'Plain value', empty: 'Empty' };
 const ROLE_CHIP = { input: 'input', calc: 'calc', output: 'output', unused: 'unused' };
@@ -51,6 +52,7 @@ function detailBody(d, A) {
       h('div', { class: 'formula' }, d.formula.lines.map((ln) => h('div', { class: `fline i${Math.min(ln.ind, 12)}` }, ln.toks.map((t) => token(t, A))))),
       d.formula.functions.length ? h('div', { class: 'notes' }, d.formula.functions.map((f) => chip(f))) : null);
     else kids.push(h('div', { class: 'formula' }, d.formula.a1));
+    for (const x of [aiButton(d, A), aiAnswer(d, A)]) if (x) kids.push(x);
   } else if (d.blockInfo && d.blockInfo.kind === 'const') {
     kids.push(h('div', { class: 'p-sec' }, 'What this is', h('span', { class: 'grow' })), h('div', { class: 'english' }, md(d.blockInfo.count > 1 ? `**${d.blockInfo.count} typed values** that formulas read.` : 'A **typed value** that formulas read.')));
   }
@@ -89,8 +91,8 @@ export function renderSide(side, A) {
   const nLive = A.S.risks.filter((r) => !r.dismissed).length;
   const tab = (id, text, n) => h('button', { class: 'tab2', role: 'tab', 'aria-selected': String(A.S.sideTab === id), onclick: () => A.setSideTab(id) }, text, n !== undefined ? h('span', { class: 'n' }, chip(String(n), n ? (A.S.risks.some((r) => !r.dismissed && r.severity === 'high') ? 'high' : 'medium') : '')) : null);
   const body = h('div', { class: 'panelbody', role: 'tabpanel' });
-  if (A.S.sideTab === 'risks') body.append(...[risksBody(A)].flat(Infinity));
-  else if (A.S.detail) body.append(...[detailBody(A.S.detail, A)].flat(Infinity));
+  if (A.S.sideTab === 'risks') body.append(...[risksBody(A)].flat(Infinity).filter(Boolean));
+  else if (A.S.detail) body.append(...[detailBody(A.S.detail, A)].flat(Infinity).filter(Boolean));
   else body.append(h('div', { class: 'placeholder' }, h('div', { class: 'big' }, '◎'), 'Click a block or cell to see what it is, what it reads, and what reads it.',
     h('div', { class: 'p-sub', style: 'margin-top:14px' }, 'Press ', h('span', { class: 'kbd' }, '/'), ' to search.')));
   const scrollTop = side.querySelector('.panelbody') ? side.querySelector('.panelbody').scrollTop : 0;
