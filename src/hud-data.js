@@ -48,7 +48,7 @@ function makeHud(result, { dismissed = [] } = {}) {
   indexRisks();
   const publicRisk = (r) => ({
     id: r.id, check: r.check, severity: r.severity, sheet: r.sheet, sheetIndex: r.sheetIndex, range: r.range,
-    title: r.title, what: r.what, why: r.why, count: r.count, r: r.cell.r, c: r.cell.c, dismissed: dismissedSet.has(r.id),
+    title: r.title, what: r.what, why: r.why, todo: r.todo, count: r.count, r: r.cell.r, c: r.cell.c, dismissed: dismissedSet.has(r.id),
   });
   const liveRisks = () => risks.filter((r) => !dismissedSet.has(r.id));
   const countRisks = (list) => ({ high: list.filter((r) => r.severity === 'high').length, medium: list.filter((r) => r.severity === 'medium').length, low: list.filter((r) => r.severity === 'low').length });

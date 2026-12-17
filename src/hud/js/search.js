@@ -2,6 +2,7 @@
 // (try "VLOOKUP") and any text or number typed into a cell. Press "/" anywhere to jump to it.
 import { h, clear } from './dom.js';
 import { get, qs } from './api.js';
+import { EMPTY } from './copy.js';
 
 const KIND = { address: 'cell', sheet: 'sheet', name: 'name', label: 'label', function: 'formula', value: 'value' };
 
@@ -13,7 +14,7 @@ export function mountSearch(host, A) {
   const close = () => { box.style.display = 'none'; idx = -1; };
   function paint() {
     clear(box);
-    if (!items.length) { box.appendChild(h('div', { class: 'loading' }, input.value.trim() ? 'No matches.' : '')); }
+    if (!items.length) { box.appendChild(h('div', { class: 'loading' }, input.value.trim() ? EMPTY.noSearch : '')); }
     items.forEach((it, i) => box.appendChild(h('div', { class: 'result' + (i === idx ? ' on' : ''), role: 'option', onmousedown: (e) => { e.preventDefault(); choose(it); } },
       h('span', { class: 'kind' }, KIND[it.type] || it.type), h('span', null, h('div', { class: 't' }, it.title), h('div', { class: 's' }, it.sub)))));
     box.style.display = input.value.trim() ? '' : 'none';

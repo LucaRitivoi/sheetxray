@@ -115,7 +115,7 @@ test('scan: exit code 1 when High risks are found, 0 on a clean file, 2 when the
   assert.match(bad.out, /Budget!E21/);
   const clean = await run(['scan', path.join(FIXTURES, '01-personal-budget-clean.xlsx')]);
   assert.equal(clean.code, 0);
-  assert.match(clean.out, /No risks found/);
+  assert.match(clean.out, /No problems found/);
   const missing = await run(['scan', path.join(tmp, 'missing.xlsx')]);
   assert.equal(missing.code, 2);
   assert.match(missing.err, /can't find/);

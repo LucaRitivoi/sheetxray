@@ -202,9 +202,11 @@ async function startServer(result, { port = null, open = true, log = console.log
     throw e;
   }
   const url = `http://127.0.0.1:${state.port}/`;
-  log(`sheetxray is showing "${result.summary.file}" at ${url}`);
-  log('Everything stays on this computer. Press Ctrl+C to stop.');
-  if (open) { if (!openBrowser(url)) log(`Could not open a browser automatically. Open ${url} yourself.`); }
+  // three short plain lines: where it is, that it is private, how to stop
+  const opened = open && openBrowser(url);
+  log(opened ? `sheetxray opened ${url} in your browser, showing "${result.summary.file}".` : `Open ${url} in your browser to see "${result.summary.file}".`);
+  log('Nothing leaves this computer, and your spreadsheet is never changed.');
+  log('Press Ctrl+C here when you are done.');
   const stop = () => { server.close(); process.exit(0); };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);

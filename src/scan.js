@@ -2,6 +2,7 @@
 // "sheetxray scan": prints a summary and the risk list in the terminal (or as JSON for scripts and CI).
 
 const { rangeText } = require('./addr');
+const { HEALTH_LINE } = require('./risks/advice');
 
 const SEV_LABEL = { high: 'HIGH  ', medium: 'MEDIUM', low: 'LOW   ' };
 
@@ -43,8 +44,9 @@ function formatScan(result, { color: useColor = false, width = 92 } = {}) {
   const hc = s.health >= 85 ? k.green : s.health >= 60 ? k.yellow : k.red;
   out.push('');
   out.push(`  Health ${hc(s.health + '/100')}   ${k.red('High ' + s.risks.high)}  ${k.yellow('Medium ' + s.risks.medium)}  Low ${s.risks.low}`);
+  out.push(k.dim(wrap('How to read this: ' + HEALTH_LINE + ' High = the numbers are probably wrong, Medium = worth a look, Low = good to know.', width - 2, '  ')));
   out.push('');
-  if (!result.risks.length) out.push(k.green('  No risks found.'));
+  if (!result.risks.length) out.push(k.green("  No problems found. That does not prove the file is perfect, but the usual mistakes are not here."));
   for (const r of result.risks) {
     const sev = r.severity === 'high' ? k.red(SEV_LABEL.high) : r.severity === 'medium' ? k.yellow(SEV_LABEL.medium) : k.dim(SEV_LABEL.low);
     out.push(`${sev} ${k.cyan(r.sheet + '!' + r.range)}  ${k.bold(r.title)}`);
@@ -68,7 +70,7 @@ function toJson(result) {
     risks: result.risks.map((r) => ({
       id: r.id, check: r.check, severity: r.severity, sheet: r.sheet, range: r.range,
       cell: `${r.sheet}!${rangeText(r.cell.r, r.cell.c, r.cell.r, r.cell.c)}`,
-      title: r.title, what: r.what, why: r.why, count: r.count,
+      title: r.title, what: r.what, why: r.why, todo: r.todo, count: r.count,
     })),
   };
 }

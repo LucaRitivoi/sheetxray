@@ -7,6 +7,7 @@
 const { rangeText } = require('./addr');
 const { formatValue } = require('./format');
 const { formulaText } = require('./risks/util');
+const { SEVERITY, HEALTH_LINE } = require('./risks/advice');
 
 const MARKER = '<!-- sheetxray-report -->';
 const MAX_BLOCKS_PER_SHEET = 400;
@@ -32,7 +33,7 @@ h1{font-size:28px;margin:0 0 4px;overflow-wrap:anywhere}h2{font-size:13px;text-t
 .risk.high{border-left-color:var(--high)}.risk.medium{border-left-color:var(--med)}
 .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:1px 8px;border-radius:99px;border:1px solid currentColor;margin-right:8px;color:var(--low)}
 .high .tag{color:var(--high)}.medium .tag{color:var(--med)}
-.risk h3{font-size:16px;margin:0 0 4px}.where{font-family:Consolas,monospace;color:var(--cyan);font-size:13px}.why{color:var(--dim);border-left:2px solid var(--line);padding-left:10px;margin:8px 0 0;font-size:14px}
+.risk h3{font-size:16px;margin:0 0 4px}.guide{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 18px;margin:18px 0}.guide h2{margin:0 0 6px;border:0;padding:0}.guide p,.guide li{color:var(--dim);font-size:14px;margin:4px 0}.guide ul{padding-left:20px;margin:4px 0}.guide b{color:var(--text)}.todo{border-left:2px solid var(--ok);padding-left:10px;margin:8px 0 0;font-size:14px}.todo b{color:var(--ok)}.where{font-family:Consolas,monospace;color:var(--cyan);font-size:13px}.why{color:var(--dim);border-left:2px solid var(--line);padding-left:10px;margin:8px 0 0;font-size:14px}
 table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:var(--dim);font-weight:500;font-size:12px;padding:4px 8px}td{padding:7px 8px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 td.r{font-family:Consolas,monospace;font-size:12.5px;color:var(--cyan);white-space:nowrap}.f{font-family:Consolas,monospace;font-size:12.5px;color:var(--dim)}
 .role{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);white-space:nowrap}.role.input{color:#bfeeff}.role.calc{color:var(--cyan)}.role.output{color:var(--ok)}
@@ -43,7 +44,7 @@ code{font-family:Consolas,monospace;font-size:.92em;color:#b4f1ff}.foot{margin-t
 function riskHtml(r) {
   return `<div class="risk ${esc(r.severity)}"><h3><span class="tag">${esc(r.severity)}</span>${esc(r.title)}</h3>` +
     `<div class="where">${esc(r.sheet)}!${esc(r.range)}${r.count > 1 ? ` · ${plural(r.count, 'cell')}` : ''}</div>` +
-    `<p>${md(r.what)}</p><p class="why"><b>Why it matters:</b> ${md(r.why)}</p></div>`;
+    `<p>${md(r.what)}</p><p class="why"><b>Why it matters:</b> ${md(r.why)}</p>${r.todo ? `<p class="todo"><b>What to check:</b> ${md(r.todo)}</p>` : ''}</div>`;
 }
 
 function sheetHtml(result, si) {
@@ -91,7 +92,7 @@ function buildReport(result, { generatedAt = new Date() } = {}) {
     `<title>${esc(s.file)}: sheetxray report</title><style>${CSS}</style></head><body><main>` +
     `<div class="brand"><b>sheet</b>xray report · ${when}</div>` +
     `<div class="hero"><div><h1>${esc(s.file)}</h1><div class="sub">${esc(verdict)}</div></div><div class="score${cls}"><b>${s.health}</b><span>HEALTH</span></div></div>` +
-    `<div class="cards">${cards}</div>${notes.map((n) => `<span class="note">${esc(n)}</span>`).join('')}` +
+    `<div class="guide"><h2>How to read this report</h2><p>sheetxray read the spreadsheet without changing it and checked it for the usual spreadsheet mistakes. Nothing was sent anywhere.</p><ul><li><b>Health score.</b> ${esc(HEALTH_LINE)}</li><li><b>Risks</b> are places where the numbers may be wrong, worst first. Each one says what was found, why it matters and what to check. A risk is a prompt to look, not proof of a mistake.</li><li><b>Levels.</b> ${esc(SEVERITY.high)} ${esc(SEVERITY.medium)} ${esc(SEVERITY.low)}</li><li><b>How each sheet works</b> lists the groups of cells on each sheet in plain English: what is typed in, what is calculated, and what the formulas mean.</li></ul></div><div class="cards">${cards}</div>${notes.map((n) => `<span class="note">${esc(n)}</span>`).join('')}` +
     `<h2>Risks</h2>${risks}${flow}<h2>How each sheet works</h2>${result.wb.sheets.map((_, i) => sheetHtml(result, i)).join('')}` +
     `<div class="foot">Made by sheetxray, read-only: the spreadsheet was not changed and nothing left the computer. Values are the ones Excel last saved. sheetxray never recalculates.</div>` +
     `</main></body></html>\n`;

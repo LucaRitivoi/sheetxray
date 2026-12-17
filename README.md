@@ -13,6 +13,11 @@ English, and where the risky mistakes are hiding.
 <!-- TODO: replace with demo GIF -->
 > **Demo GIF coming soon.**
 
+The first time you open the map, a short welcome card explains what you are looking at and offers a quick
+tour. A **?** button in the header brings the help, the keyboard shortcuts and the tour back any time.
+
+![The welcome card shown on first open](docs/screenshots/welcome.png)
+
 ![The overview: health score and the most serious risks](docs/screenshots/overview.png)
 
 ## Quick start
@@ -71,6 +76,10 @@ console.log(result.summary.risks); // { high: 0, medium: 1, low: 2, ... }
 **Risks.** Every finding, worst first, with where it is, what is wrong and why it matters. Click one to jump to the cell.
 
 ![The risks panel](docs/screenshots/risks.png)
+
+**Guided tour.** Four to six short steps point at the health score, the risk list, the grid, the Sheet map and search.
+
+![The guided tour highlighting the grid](docs/screenshots/tour.png)
 
 Also: a workbook map showing which sheets feed which, "highlight what this depends on / what depends on this"
 tracing, and search by label, address, sheet, function name or value (press `/`).

@@ -2,6 +2,8 @@
 // Fill style says what a block is (input / calculation / output / unused); a coloured outline says it has a risk.
 import { h, clear } from './dom.js';
 import { get } from './api.js';
+import { legendBox } from './legend.js';
+import { EMPTY } from './copy.js';
 
 const KX = 10, KY = 22; // pixels per layout unit, horizontally and vertically
 const COL = { input: '#bfeeff', calc: '#3fe0ff', output: '#38f0c3', unused: '#51697a' };
@@ -17,14 +19,12 @@ export async function mountSheetMap(stage, A, stale = () => false) {
   for (const [a, b] of data.edges) { (nbr.get(a) || nbr.set(a, new Set()).get(a)).add(b); (nbr.get(b) || nbr.set(b, new Set()).get(b)).add(a); }
   const canvas = h('canvas', { class: 'map', tabindex: '0', 'aria-label': `Map of sheet ${data.sheet.name}` });
   const tip = h('div', { class: 'tip', style: 'display:none' });
-  const legend = h('div', { class: 'legend' },
-    ...[['input', 'input'], ['calc', 'calculation'], ['output', 'result'], ['unused', 'unused']].map(([c, t]) => h('span', null, h('span', { class: 'sw ' + c }), t)),
-    h('span', null, h('span', { style: 'color:#ff5b72' }, '● '), 'risk outline'));
   const traceBtn = h('button', { class: 'btn small', style: 'display:none', onclick: () => A.clearTrace() }, 'Clear highlight');
   const zoomBtn = (t, f, label) => h('button', { class: 'btn small', 'aria-label': label, title: label, onclick: f }, t);
-  const toolbar = h('div', { class: 'toolbar' }, legend, zoomBtn('+', () => zoomAt(1.3), 'Zoom in'), zoomBtn('−', () => zoomAt(1 / 1.3), 'Zoom out'), zoomBtn('Fit', fit, 'Fit the whole sheet'), traceBtn);
-  const hint = h('div', { class: 'hint' }, blocks.length ? 'Drag to pan, scroll to zoom, click a block for details. Keyboard: arrows pan, + and - zoom, n and p step through blocks.' : 'This sheet has no formulas or inputs that formulas use.');
-  const wrap = h('div', { class: 'canvaswrap' }, canvas, toolbar, tip, hint);
+  const toolbar = h('div', { class: 'toolbar' }, zoomBtn('+', () => zoomAt(1.3), 'Zoom in'), zoomBtn('−', () => zoomAt(1 / 1.3), 'Zoom out'), zoomBtn('Fit', fit, 'Fit the whole sheet on screen'), traceBtn);
+  const hint = h('div', { class: 'hint' }, blocks.length ? 'Drag to pan, scroll to zoom, click a box for details. Keyboard: arrows pan, + and - zoom, n and p step through boxes.' : '');
+  const emptyNote = blocks.length ? null : h('div', { class: 'placeholder center' }, h('div', { class: 'big' }, '∅'), EMPTY.emptySheetMap);
+  const wrap = h('div', { class: 'canvaswrap' }, canvas, toolbar, tip, hint, emptyNote, legendBox());
   stage.appendChild(wrap);
   if (data.truncated) hint.textContent = `Showing the first ${blocks.length.toLocaleString()} of ${data.totalBlocks.toLocaleString()} blocks.`;
 

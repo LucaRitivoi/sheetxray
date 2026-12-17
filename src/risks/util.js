@@ -3,6 +3,7 @@
 
 const { rangeText } = require('../addr');
 const { printAst } = require('../formula/print');
+const { adviceFor } = require('./advice');
 
 const SEVERITY_RANK = { high: 3, medium: 2, low: 1 };
 
@@ -25,6 +26,7 @@ function makeRisk(model, o) {
     title: o.title,
     what: o.what,
     why: o.why,
+    todo: adviceFor(o.check), // "what to check", in plain words
     count: o.count || 1,
     cells: o.cells || null,
   };

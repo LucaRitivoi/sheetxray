@@ -2,6 +2,7 @@
 // only fetches the cells currently on screen, so even a sheet with a million rows scrolls smoothly.
 import { h, clear } from './dom.js';
 import { get, qs } from './api.js';
+import { legendBox } from './legend.js';
 
 const RH = 22, CW = 104, GUT = 52, HEAD = 24, MAX_PX = 12e6;
 const ROLE_FILL = { input: 'rgba(191,238,255,.10)', calc: 'rgba(63,224,255,.12)', output: 'rgba(56,240,195,.14)', unused: 'rgba(81,105,122,.06)' };
@@ -17,7 +18,7 @@ export async function mountGrid(stage, A, stale = () => false) {
   const canvas = h('canvas', { 'aria-label': `Grid of sheet ${info.sheet.name}` });
   const spacer = h('div', { class: 'gridspacer', style: `width:${GUT + cols * CW}px;height:${HEAD + rows * RH}px` });
   const wrap = h('div', { class: 'gridwrap', tabindex: '0', role: 'application', 'aria-label': `Grid of sheet ${info.sheet.name}. Arrow keys move between cells; details appear in the panel on the right.` }, spacer, canvas);
-  stage.appendChild(wrap);
+  stage.append(wrap, legendBox());
   if (info.maxR + 2 > rows) stage.appendChild(h('div', { class: 'hint' }, `Showing the first ${(rows - 1).toLocaleString()} of ${info.maxR.toLocaleString()} rows. Use search or the sheet map to find the rest.`));
   const ctx = canvas.getContext('2d');
   let W = 1, Hh = 1, dpr = 1, win = null, gen = 0, raf = 0;
