@@ -118,7 +118,7 @@ function createServer(result, { port, filePath = null } = {}) {
       if (url.pathname === '/api/persist') {
         if (!filePath) return fail(res, 400, 'no file path to save next to');
         persist = body.persist === true;
-        if (persist) { if (!writeSidecar()) return fail(res, 500, 'could not write next to the file'); } else { try { fs.unlinkSync(sidecarPath(filePath)); } catch (e) { /* nothing to remove */ } }
+        if (persist) { if (!writeSidecar()) return fail(res, 500, 'could not write next to the file'); } else { try { fs.unlinkSync(sidecarPath(filePath)); } catch (e) { if (e.code !== 'ENOENT') return fail(res, 500, 'could not remove the saved file'); } }
         return json(res, 200, { ok: true, persist, path: sidecarPath(filePath) });
       }
       return fail(res, 404, 'not found');
@@ -185,7 +185,7 @@ function openBrowser(url) {
 }
 
 async function startServer(result, { port = null, open = true, log = console.log, filePath = null } = {}) {
-  const { server, state } = createServer(result, { port: port || DEFAULT_PORT, filePath: filePath || result.summary.filePath || null });
+  const { server, state } = createServer(result, { port: port || DEFAULT_PORT, filePath: filePath || result.sourcePath || null });
   try { await listen(server, state, port || DEFAULT_PORT, port !== null); } catch (e) {
     if (e.code === 'EADDRINUSE') throw Object.assign(new Error(`Port ${port} is already in use. Try another with --port <number>.`), { friendly: true });
     throw e;

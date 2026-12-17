@@ -7,9 +7,10 @@ const KX = 10, KY = 22; // pixels per layout unit, horizontally and vertically
 const COL = { input: '#bfeeff', calc: '#3fe0ff', output: '#38f0c3', unused: '#51697a' };
 const SEV = [null, '#7fa8ff', '#ffb347', '#ff5b72'];
 
-export async function mountSheetMap(stage, A) {
+export async function mountSheetMap(stage, A, stale = () => false) {
   clear(stage).appendChild(h('div', { class: 'loading' }, 'Mapping the sheet…'));
   const data = await get(`/api/sheet/${A.S.sheet}/map`);
+  if (stale()) return null;
   clear(stage);
   const blocks = data.blocks, byId = new Map(blocks.map((b) => [b.id, b]));
   const nbr = new Map(); // id -> ids directly connected

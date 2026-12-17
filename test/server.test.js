@@ -129,7 +129,8 @@ test('server: the API answers for a real workbook and rejects nonsense numbers p
     const huge = await get(s.port, '/api/sheet/0/cells?r1=1&c1=1&r2=99999999&c2=99999999'); assert.equal(huge.status, 200); assert.ok(huge.json.r2 <= 1048576);
     assert.equal((await get(s.port, '/api/sheet/0/cells?r1=abc&c1=-5&r2=NaN')).status, 200);
     const cell = (await get(s.port, '/api/cell?sheet=0&r=21&c=5')).json; assert.equal(cell.addr, 'E21'); assert.ok(cell.risks.length >= 2); assert.match(cell.formula.english, /\S/);
-    assert.equal((await get(s.port, '/api/cell?sheet=0&r=zzz&c=1')).status, 200, 'garbage coordinates fall back to a safe default');
+    assert.equal((await get(s.port, '/api/cell?sheet=0&r=zzz&c=1')).status, 404, 'garbage coordinates are an error, not silently A1');
+    assert.equal((await get(s.port, '/api/trace?sheet=0&r=x&c=1')).status, 400);
     assert.equal((await get(s.port, '/api/cell?sheet=77&r=1&c=1')).status, 404);
     assert.equal((await get(s.port, '/api/block?id=99999')).status, 404);
     assert.equal((await get(s.port, '/api/block?id=-3')).status, 404);
@@ -195,4 +196,37 @@ test('server: if the port is taken, the next free one is used (unless --port was
     const second = createServer(fixture('01-personal-budget-clean.xlsx'), { port: a.port });
     await assert.rejects(listen(second.server, second.state, a.port, true), /EADDRINUSE/);
   } finally { await a.close(); }
+});
+
+test('server: the real command path hands the file location to the server, so "remember dismissals" is offered', async () => {
+  const { analyzeFile } = require('../src/analyze-file');
+  const { startServer } = require('../src/server');
+  const file = path.join(tmp, 'budget.xlsx'); fs.copyFileSync(path.join(__dirname, 'fixtures', '01-personal-budget-clean.xlsx'), file);
+  const result = analyzeFile(file);
+  assert.equal(result.sourcePath, path.resolve(file));
+  const running = await startServer(result, { open: false, log: () => {} });
+  try {
+    assert.equal((await get(running.port, '/api/overview')).json.hasPath, true);
+  } finally { await new Promise((r) => running.server.close(r)); process.removeAllListeners('SIGINT'); process.removeAllListeners('SIGTERM'); }
+});
+
+test('server: searching a named range jumps to the cell it points at, not to A1 of the first sheet', async () => {
+  const res = fromSpec({
+    sheets: [{ name: 'First', cells: { A1: 1 } }, { name: 'Rates and Taxes', cells: { C7: 0.2, D1: { f: 'C7*2', v: 0.4 } } }],
+    names: [{ name: 'TaxRate', ref: "'Rates and Taxes'!$C$7" }, { name: 'Plain', ref: 'First!$A$1' }],
+  });
+  const s = await start(res);
+  try {
+    const hit = (await get(s.port, '/api/search?q=TaxRate')).json.results.find((x) => x.type === 'name');
+    assert.deepEqual([hit.sheet, hit.r, hit.c], [1, 7, 3]);
+    const plain = (await get(s.port, '/api/search?q=Plain')).json.results.find((x) => x.type === 'name');
+    assert.deepEqual([plain.sheet, plain.r, plain.c], [0, 1, 1]);
+  } finally { await s.close(); }
+});
+
+test('server: the front end ignores answers that arrive after the person has moved on', () => {
+  const dir = path.join(__dirname, '..', 'src', 'hud', 'js');
+  const app = fs.readFileSync(path.join(dir, 'app.js'), 'utf8');
+  assert.match(app, /seq !== selSeq/, 'selection answers are checked against the newest request');
+  for (const f of ['wbmap.js', 'sheetmap.js', 'grid.js']) assert.match(fs.readFileSync(path.join(dir, f), 'utf8'), /if \(stale\(\)\)/, f + ' checks it is still the current view after loading');
 });

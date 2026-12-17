@@ -206,6 +206,7 @@ function makeHud(result, { dismissed = [] } = {}) {
 
   function cellDetail(si, r, c) {
     if (!sheetOk(si)) return null;
+    if (!Number.isFinite(Number.parseInt(r, 10)) || !Number.isFinite(Number.parseInt(c, 10))) return null;
     r = clampInt(r, 1, MAX_ROW, 1); c = clampInt(c, 1, MAX_COL, 1);
     const sheet = wb.sheets[si];
     const cell = sheet.get(r, c);
@@ -261,6 +262,7 @@ function makeHud(result, { dismissed = [] } = {}) {
     } else {
       const si = Number.parseInt(q.sheet, 10);
       if (!sheetOk(si)) return null;
+      if (!Number.isFinite(Number.parseInt(q.r, 10)) || !Number.isFinite(Number.parseInt(q.c, 10))) return null;
       const r = clampInt(q.r, 1, MAX_ROW, 1), c = clampInt(q.c, 1, MAX_COL, 1);
       const own = model.blockAt(si, r, c);
       if (own) seeds.add(own.id);
@@ -284,6 +286,18 @@ function makeHud(result, { dismissed = [] } = {}) {
     return { dir, ids: [...seen], cells, sheets, seeds: [...seeds] };
   }
 
+  // where a defined name points, as { sheet, r, c } (A1 of the first sheet when it is not a plain reference)
+  function nameTarget(text) {
+    const m = /^\s*=?\s*(?:\x27((?:[^\x27]|\x27\x27)+)\x27|([^\x27!]+))!\$?([A-Za-z]{1,3})\$?(\d+)/.exec(String(text));
+    if (m) {
+      const nm = (m[1] ? m[1].replace(/\x27\x27/g, "\x27") : m[2]).toLowerCase();
+      const s = wb.sheets.find((x) => x.name.toLowerCase() === nm);
+      const col = [...m[3].toUpperCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0), row = +m[4];
+      if (s && col <= MAX_COL && row <= MAX_ROW) return { sheet: s.index, r: row, c: col };
+    }
+    return { sheet: 0, r: 1, c: 1 };
+  }
+
   // ---- search ------------------------------------------------------------------------------------------------------------------------
   function search(qRaw) {
     const q = String(qRaw || '').trim().slice(0, 80);
@@ -304,7 +318,7 @@ function makeHud(result, { dismissed = [] } = {}) {
       }
     }
     for (const s of wb.sheets) if (s.name.toLowerCase().includes(lq)) push({ type: 'sheet', title: s.name, sub: 'sheet', sheet: s.index, r: s.minR === Infinity ? 1 : s.minR, c: s.minC === Infinity ? 1 : s.minC });
-    for (const n of wb.names) if (!n.name.startsWith('_xlnm') && n.name.toLowerCase().includes(lq)) push({ type: 'name', title: n.name, sub: `name · ${short(n.text, 50)}`, sheet: 0, r: 1, c: 1, nameTarget: n.text });
+    for (const n of wb.names) if (!n.name.startsWith('_xlnm') && n.name.toLowerCase().includes(lq)) push({ type: 'name', title: n.name, sub: `name · ${short(n.text, 50)}`, ...nameTarget(n.text) });
     // block labels
     for (const b of model.blocks) {
       if (out.length >= 60) break;

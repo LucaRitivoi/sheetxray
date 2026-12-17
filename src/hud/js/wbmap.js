@@ -4,9 +4,10 @@ import { get } from './api.js';
 
 const PW = 230, PH = 100, GX = 120, GY = 36, PAD = 40;
 
-export async function renderWbMap(stage, A) {
+export async function renderWbMap(stage, A, stale = () => false) {
   clear(stage).appendChild(h('div', { class: 'loading' }, 'Drawing the map…'));
   const data = await get('/api/map');
+  if (stale()) return;
   clear(stage);
   const layers = new Map();
   for (const sh of data.sheets) (layers.get(sh.layer) || layers.set(sh.layer, []).get(sh.layer)).push(sh);

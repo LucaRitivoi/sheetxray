@@ -11,7 +11,7 @@ import { mountSearch } from './search.js';
 
 const S = { overview: null, view: 'overview', sheet: 0, sel: null, detail: null, sideTab: 'detail', trace: null, risks: [], persist: false, keepScroll: false };
 const top = document.getElementById('top'), stage = document.getElementById('stage'), side = document.getElementById('side');
-let ctl = null, mountToken = 0, toastTimer = 0;
+let ctl = null, mountToken = 0, selSeq = 0, toastTimer = 0;
 
 const VIEWS = [['overview', 'Overview'], ['wbmap', 'Workbook map'], ['sheet', 'Sheet map'], ['grid', 'Grid']];
 
@@ -38,25 +38,29 @@ function paintHeader() {
 
 // ---- views -------------------------------------------------------------------------------------------------------
 async function mountView() {
-  const my = ++mountToken;
+  const my = ++mountToken, stale = () => my !== mountToken; // a newer view replaced this one while it was loading
   if (ctl && ctl.destroy) ctl.destroy();
   ctl = null; paintHeader();
   try {
     let c = null;
     if (S.view === 'overview') renderOverview(stage, S.overview, A);
-    else if (S.view === 'wbmap') await renderWbMap(stage, A);
-    else if (S.view === 'sheet') c = await mountSheetMap(stage, A);
-    else c = await mountGrid(stage, A);
+    else if (S.view === 'wbmap') await renderWbMap(stage, A, stale);
+    else if (S.view === 'sheet') c = await mountSheetMap(stage, A, stale);
+    else c = await mountGrid(stage, A, stale);
     if (my !== mountToken) { if (c && c.destroy) c.destroy(); return; }
     ctl = c;
   } catch (e) { fail(e); }
 }
 const paintSide = (keep) => { S.keepScroll = !!keep; renderSide(side, A); };
 
-async function loadDetail(fetcher) {
-  try { S.detail = await fetcher(); } catch (e) { S.detail = null; fail(e); }
-  S.sideTab = 'detail';
+// fetch details for the newest selection only; returns false if the answer arrived too late to matter
+async function loadDetail(fetcher, seq) {
+  let d = null;
+  try { d = await fetcher(); } catch (e) { if (seq === selSeq) fail(e); }
+  if (seq !== selSeq) return false;
+  S.detail = d; S.sideTab = 'detail';
   paintSide();
+  return true;
 }
 
 // ---- the actions every view can call --------------------------------------------------------------------------------
@@ -66,16 +70,17 @@ const A = {
   setSideTab(t) { S.sideTab = t; paintSide(); },
   openSheet(i, view = 'sheet') { S.sheet = i; S.sel = null; S.detail = null; S.trace = null; S.view = view; mountView(); paintSide(); },
   async selectCell(sheet, r, c) {
+    const seq = ++selSeq;
     S.sel = { sheet, r, c }; S.trace = null;
-    await loadDetail(() => get(`/api/cell?sheet=${sheet}&r=${r}&c=${c}`));
+    if (!(await loadDetail(() => get(`/api/cell?sheet=${sheet}&r=${r}&c=${c}`), seq))) return;
     if (S.detail && S.detail.block) S.sel.block = S.detail.block.id;
     if (ctl && ctl.redraw) ctl.redraw();
     if (S.view === 'sheet' && S.sel.block !== undefined && ctl && ctl.focusBlock) ctl.focusBlock(S.sel.block);
   },
   async selectBlock(id) {
+    const seq = ++selSeq;
     S.trace = null;
-    await loadDetail(() => get(`/api/block?id=${id}`));
-    if (!S.detail) return;
+    if (!(await loadDetail(() => get(`/api/block?id=${id}`), seq)) || !S.detail) return;
     S.sel = { sheet: S.detail.sheet, r: S.detail.r, c: S.detail.c, block: id };
     if (ctl && ctl.redraw) ctl.redraw();
   },
@@ -93,7 +98,7 @@ const A = {
     if (ctl && ctl.focusBlock) ctl.focusBlock(block);
   },
   showRisk(r) { A.reveal(r.sheetIndex, r.r, r.c); },
-  deselect() { S.sel = null; S.detail = null; S.trace = null; if (ctl && ctl.redraw) ctl.redraw(); paintSide(); },
+  deselect() { selSeq++; S.sel = null; S.detail = null; S.trace = null; if (ctl && ctl.redraw) ctl.redraw(); paintSide(); },
   async trace(dir) {
     if (!S.sel) return;
     const q = S.sel.block !== undefined ? `block=${S.sel.block}` : `sheet=${S.sel.sheet}&r=${S.sel.r}&c=${S.sel.c}`;

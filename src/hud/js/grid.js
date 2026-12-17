@@ -8,9 +8,10 @@ const ROLE_FILL = { input: 'rgba(191,238,255,.10)', calc: 'rgba(63,224,255,.12)'
 const SEV = [null, '#7fa8ff', '#ffb347', '#ff5b72'];
 const letters = (c) => { let s = ''; while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; };
 
-export async function mountGrid(stage, A) {
+export async function mountGrid(stage, A, stale = () => false) {
   clear(stage).appendChild(h('div', { class: 'loading' }, 'Loading the grid…'));
   const info = await get(`/api/sheet/${A.S.sheet}/grid`);
+  if (stale()) return null;
   clear(stage);
   const rows = Math.min(info.maxR + 2, Math.floor(MAX_PX / RH)), cols = Math.min(info.maxC + 2, 16384);
   const canvas = h('canvas', { 'aria-label': `Grid of sheet ${info.sheet.name}` });

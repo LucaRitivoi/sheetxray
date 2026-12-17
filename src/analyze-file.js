@@ -54,7 +54,7 @@ function analyzeBuffer(buffer, meta = {}) {
     readFromCopy: !!meta.readFromCopy,
     openInExcel: !!meta.openInExcel,
   };
-  return { wb, model, labeler, explainer, risks, summary };
+  return { wb, model, labeler, explainer, risks, summary, sourcePath: meta.path || null }; // sourcePath: the original file, never a temp copy
 }
 
 function analyzeFile(file, opts) {
