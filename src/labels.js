@@ -107,7 +107,11 @@ function makeLabeler(model) {
     if (b.r1 === b.r2 && b.c1 === b.c2) l = cell(si, b.r1, b.c1);
     else if (b.c1 === b.c2) l = colHeader(si, b.r1, b.c1) || rowLabel(si, b.r1, b.c1);
     else if (b.r1 === b.r2) l = rowLabel(si, b.r1, b.c1) || colHeader(si, b.r1, b.c1);
-    else l = colHeader(si, b.r1, b.c1) || rowLabel(si, b.r1, b.c1);
+    else {
+      // a table of values: naming it after one column header would be misleading, so name it by its first and last row
+      const top = rowLabel(si, b.r1, b.c1), bottom = rowLabel(si, b.r2, b.c1);
+      l = top && bottom && top !== bottom ? `${top} … ${bottom}` : (top || null);
+    }
     return l;
   }
 

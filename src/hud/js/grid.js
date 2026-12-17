@@ -1,0 +1,103 @@
+// The grid: a plain spreadsheet-style view of one sheet (values as Excel last saved them), drawn on a canvas that
+// only fetches the cells currently on screen, so even a sheet with a million rows scrolls smoothly.
+import { h, clear } from './dom.js';
+import { get, qs } from './api.js';
+
+const RH = 22, CW = 104, GUT = 52, HEAD = 24, MAX_PX = 12e6;
+const ROLE_FILL = { input: 'rgba(191,238,255,.10)', calc: 'rgba(63,224,255,.12)', output: 'rgba(56,240,195,.14)', unused: 'rgba(81,105,122,.06)' };
+const SEV = [null, '#7fa8ff', '#ffb347', '#ff5b72'];
+const letters = (c) => { let s = ''; while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; };
+
+export async function mountGrid(stage, A) {
+  clear(stage).appendChild(h('div', { class: 'loading' }, 'Loading the grid…'));
+  const info = await get(`/api/sheet/${A.S.sheet}/grid`);
+  clear(stage);
+  const rows = Math.min(info.maxR + 2, Math.floor(MAX_PX / RH)), cols = Math.min(info.maxC + 2, 16384);
+  const canvas = h('canvas', { 'aria-label': `Grid of sheet ${info.sheet.name}` });
+  const spacer = h('div', { class: 'gridspacer', style: `width:${GUT + cols * CW}px;height:${HEAD + rows * RH}px` });
+  const wrap = h('div', { class: 'gridwrap', tabindex: '0' }, spacer, canvas);
+  stage.appendChild(wrap);
+  const ctx = canvas.getContext('2d');
+  let W = 1, Hh = 1, dpr = 1, win = null, pending = null, raf = 0;
+
+  function sizeCanvas() {
+    dpr = window.devicePixelRatio || 1; W = wrap.clientWidth; Hh = wrap.clientHeight;
+    canvas.style.width = W + 'px'; canvas.style.height = Hh + 'px'; canvas.width = Math.round(W * dpr); canvas.height = Math.round(Hh * dpr);
+  }
+  const view = () => {
+    const r1 = Math.max(1, Math.floor(wrap.scrollTop / RH) + 1), c1 = Math.max(1, Math.floor(wrap.scrollLeft / CW) + 1);
+    return { r1, c1, r2: Math.min(rows, r1 + Math.ceil((Hh - HEAD) / RH) + 1), c2: Math.min(cols, c1 + Math.ceil((W - GUT) / CW) + 1) };
+  };
+  async function ensure() {
+    const v = view();
+    if (win && v.r1 >= win.r1 && v.r2 <= win.r2 && v.c1 >= win.c1 && v.c2 <= win.c2) return;
+    const q = { r1: Math.max(1, v.r1 - 30), c1: Math.max(1, v.c1 - 8), r2: v.r2 + 30, c2: v.c2 + 8 };
+    const key = qs(q); if (pending === key) return; pending = key;
+    try {
+      const d = await get(`/api/sheet/${A.S.sheet}/cells?${key}`);
+      if (pending !== key) return; // scrolled somewhere else meanwhile
+      const m = new Map(); for (const c of d.cells) m.set(c.r * 20000 + c.c, c);
+      win = { r1: d.r1, c1: d.c1, r2: d.r2, c2: d.c2, m };
+    } catch (e) { /* keep the old picture */ } finally { if (pending === key) pending = null; }
+    draw();
+  }
+  function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); ensure(); }); }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, Hh);
+    const v = view(), sel = A.S.sel && A.S.sel.sheet === A.S.sheet ? A.S.sel : null;
+    ctx.font = '12.5px Consolas, "Cascadia Mono", monospace'; ctx.textBaseline = 'middle';
+    for (let r = v.r1; r <= v.r2; r++) {
+      const y = HEAD + (r - 1) * RH - wrap.scrollTop;
+      for (let c = v.c1; c <= v.c2; c++) {
+        const x = GUT + (c - 1) * CW - wrap.scrollLeft;
+        ctx.strokeStyle = 'rgba(110,195,235,.09)'; ctx.strokeRect(x + .5, y + .5, CW, RH);
+        const cell = win && win.m.get(r * 20000 + c);
+        if (cell) {
+          if (ROLE_FILL[cell.role]) { ctx.fillStyle = ROLE_FILL[cell.role]; ctx.fillRect(x + 1, y + 1, CW - 1, RH - 1); }
+          if (cell.risk) { ctx.strokeStyle = SEV[cell.risk]; ctx.lineWidth = 2; ctx.strokeRect(x + 1.5, y + 1.5, CW - 3, RH - 3); ctx.lineWidth = 1; }
+          ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y, CW - 4, RH); ctx.clip();
+          ctx.fillStyle = cell.k === 'e' ? '#ff5b72' : cell.role === 'label' ? '#86a2b4' : '#d3e9f5';
+          const right = cell.k === 'n' || cell.k === 'd';
+          ctx.textAlign = right ? 'right' : 'left'; ctx.fillText(cell.v, right ? x + CW - 6 : x + 6, y + RH / 2 + 1); ctx.restore();
+        }
+        if (sel && sel.r === r && sel.c === c) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, CW - 1, RH - 1); ctx.lineWidth = 1; }
+      }
+    }
+    // headers
+    ctx.textAlign = 'center'; ctx.fillStyle = '#0a131c'; ctx.fillRect(0, 0, W, HEAD); ctx.fillRect(0, 0, GUT, Hh);
+    ctx.fillStyle = '#86a2b4'; ctx.font = '12px "Segoe UI", sans-serif';
+    for (let c = v.c1; c <= v.c2; c++) ctx.fillText(letters(c), GUT + (c - 1) * CW - wrap.scrollLeft + CW / 2, HEAD / 2);
+    for (let r = v.r1; r <= v.r2; r++) ctx.fillText(String(r), GUT / 2, HEAD + (r - 1) * RH - wrap.scrollTop + RH / 2);
+    ctx.strokeStyle = 'rgba(110,195,235,.3)'; ctx.beginPath(); ctx.moveTo(0, HEAD + .5); ctx.lineTo(W, HEAD + .5); ctx.moveTo(GUT + .5, 0); ctx.lineTo(GUT + .5, Hh); ctx.stroke();
+  }
+  function cellAt(e) {
+    const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top;
+    if (px < GUT || py < HEAD) return null;
+    return { r: Math.floor((py - HEAD + wrap.scrollTop) / RH) + 1, c: Math.floor((px - GUT + wrap.scrollLeft) / CW) + 1 };
+  }
+  wrap.addEventListener('scroll', schedule, { passive: true });
+  canvas.addEventListener('click', (e) => { const p = cellAt(e); if (p && p.r <= info.maxR + 1 && p.c <= info.maxC + 1) { wrap.focus(); A.selectCell(A.S.sheet, p.r, p.c); } });
+  wrap.addEventListener('keydown', (e) => {
+    const s = A.S.sel && A.S.sel.sheet === A.S.sheet ? A.S.sel : { r: info.minR, c: info.minC };
+    const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+    if (!d) return; e.preventDefault();
+    A.selectCell(A.S.sheet, Math.max(1, Math.min(info.maxR, s.r + d[0])), Math.max(1, Math.min(info.maxC, s.c + d[1])));
+  });
+  const ro = new ResizeObserver(() => { sizeCanvas(); draw(); ensure(); }); ro.observe(wrap);
+  sizeCanvas();
+
+  function reveal(r, c, center) {
+    const x = GUT + (c - 1) * CW, y = HEAD + (r - 1) * RH;
+    if (center || x - wrap.scrollLeft < GUT || x + CW - wrap.scrollLeft > W) wrap.scrollLeft = Math.max(0, x - W / 2 + CW / 2 - GUT);
+    if (center || y - wrap.scrollTop < HEAD || y + RH - wrap.scrollTop > Hh) wrap.scrollTop = Math.max(0, y - Hh / 2 + RH / 2 - HEAD);
+  }
+  const first = A.S.sel && A.S.sel.sheet === A.S.sheet ? A.S.sel : null;
+  if (first) reveal(first.r, first.c, true);
+  draw(); ensure();
+  return {
+    destroy() { ro.disconnect(); cancelAnimationFrame(raf); },
+    redraw() { win = null; draw(); ensure(); },
+    focusCell(r, c, center) { reveal(r, c, center); draw(); ensure(); },
+  };
+}

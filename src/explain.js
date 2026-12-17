@@ -6,14 +6,30 @@
 // markers into styling after escaping, so cell text can never inject HTML.
 
 const { printAst } = require('./formula/print');
-const { resolveSheet } = require('./analyze');
+const { resolveSheet, resolveRefs, instantiate } = require('./analyze');
 const { rangeText } = require('./addr');
 
 function makeExplainer(model, labeler) {
   const wb = model.wb;
 
   // ---- how one reference node is shown -----------------------------------------
+  // where clicking a reference should jump to: the first cell it points at
+  function targetOf(node, ctx) {
+    try {
+      const t = resolveRefs(wb, node, ctx.host).find((x) => x.sh >= 0);
+      if (!t) return null;
+      const [r1, r2, c1, c2] = instantiate(t, ctx.r, ctx.c);
+      return { sheet: t.sh, r1, r2, c1, c2 };
+    } catch (e) { return null; }
+  }
+
   function refInfo(node, ctx) {
+    const info = refInfo0(node, ctx);
+    info.target = targetOf(node, ctx);
+    return info;
+  }
+
+  function refInfo0(node, ctx) {
     const addr = printAst(node, { mode: 'a1', ar: ctx.r, ac: ctx.c });
     if (node.t === 'name') return { label: node.name, addr, isName: true };
     if (node.t === 'struct') {
@@ -49,7 +65,7 @@ function makeExplainer(model, labeler) {
       case 'empty': return [];
       case 'ref': case 'range': case 'name': case 'struct': {
         const info = refInfo(n, ctx);
-        return [{ k: info.isName ? 'name' : 'ref', t: info.label || info.addr, addr: info.addr, label: info.label || undefined }];
+        return [{ k: info.isName ? 'name' : 'ref', t: info.label || info.addr, addr: info.addr, label: info.label || undefined, to: info.target || undefined }];
       }
       case 'fn': {
         const out = [{ k: 'fn', t: n.name }, P('(')];
